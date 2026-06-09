@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>POSNET SAIO — Linia POS (VERO · PosPay2 · EVO)</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --red: #d8232a; --ink: #1a1c22; --muted: #6b6f7a;
+    --line: #e3e5ea; --bg: #eef0f4; --stage: #ffffff;
+  }
+  html, body {
+    width: 100%; min-height: 100%; overflow-x: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; user-select: none;
+  }
+
+  /* Pasek górny */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 34px; border-bottom: 1px solid var(--line); background: #fff;
+    position: sticky; top: 0; z-index: 20;
+  }
+  .brand { font-size: 19px; font-weight: 800; letter-spacing: 2px; }
+  .brand .dot { color: var(--red); }
+  .brand small { font-weight: 600; color: var(--muted); letter-spacing: 3px; font-size: 12px; margin-left: 6px; }
+  .topbar .tag { font-size: 11px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; }
+
+  /* Zakładki produktów */
+  .tabs { display: flex; justify-content: center; gap: 8px; padding: 18px; background: #fff; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .tab {
+    border: 1px solid var(--line); background: #fff; color: var(--ink);
+    padding: 10px 24px; border-radius: 40px; cursor: pointer; font-size: 14px; font-weight: 600;
+    transition: all .2s ease; font-family: inherit; display: flex; align-items: center; gap: 8px;
+  }
+  .tab:hover { border-color: #c7c9d0; }
+  .tab.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .tab .pill { font-size: 10px; opacity: .6; }
+
+  /* Układ główny */
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 26px 24px 60px; }
+  .product { display: grid; grid-template-columns: 1.55fr 1fr; gap: 30px; align-items: center; }
+
+  /* Scena spin */
+  .stage-box { position: relative; }
+  .stage {
+    position: relative; background: var(--stage); border: 1px solid var(--line);
+    border-radius: 18px; aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center;
+    cursor: grab; touch-action: none; overflow: hidden;
+    box-shadow: 0 18px 50px rgba(20,22,34,0.08);
+  }
+  .stage.dragging { cursor: grabbing; }
+  .stage img { max-width: 92%; max-height: 90%; object-fit: contain; pointer-events: none; }
+  .stage .spin-badge {
+    position: absolute; left: 16px; top: 14px; font-size: 11px; color: var(--muted);
+    letter-spacing: .5px; display: flex; align-items: center; gap: 6px;
+  }
+  .stage .spin-badge svg { width: 14px; height: 14px; }
+
+  /* Sterowanie */
+  .controls { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 16px; }
+  .btn {
+    border: 1px solid var(--line); background: #fff; color: var(--ink); padding: 9px 16px;
+    border-radius: 30px; cursor: pointer; font-size: 13px; font-weight: 600; transition: all .2s; font-family: inherit;
+  }
+  .btn:hover { border-color: #c7c9d0; }
+  .btn.primary { background: var(--red); color: #fff; border-color: var(--red); min-width: 96px; }
+  .btn.primary:hover { filter: brightness(.93); }
+  .counter { font-size: 13px; color: var(--muted); min-width: 54px; text-align: center; }
+
+  .thumbs { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; justify-content: center; }
+  .thumbs img {
+    width: 58px; height: 44px; object-fit: contain; background: #fff; border: 1px solid var(--line);
+    border-radius: 8px; cursor: pointer; opacity: .6; transition: all .2s; padding: 3px;
+  }
+  .thumbs img:hover { opacity: .9; }
+  .thumbs img.active { opacity: 1; border-color: var(--red); }
+
+  /* Panel opisu */
+  .info .eyebrow { font-size: 12px; color: var(--red); font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
+  .info h1 { font-size: 46px; font-weight: 800; letter-spacing: -1px; margin: 8px 0 14px; }
+  .info p.lead { font-size: 16px; line-height: 1.6; color: #43464f; margin-bottom: 22px; }
+  .specs { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  .specs li { display: flex; align-items: center; gap: 12px; font-size: 14px; color: #43464f; }
+  .specs li::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--red); flex: none; }
+  .info .link { display: inline-block; margin-top: 24px; font-size: 13px; color: var(--ink); text-decoration: none; border-bottom: 2px solid var(--red); padding-bottom: 2px; font-weight: 600; }
+
+  .footer-note { text-align: center; color: #9a9da6; font-size: 11px; margin-top: 40px; letter-spacing: .4px; }
+
+  @media (max-width: 860px) {
+    .product { grid-template-columns: 1fr; gap: 22px; }
+    .info { order: 2; text-align: center; }
+    .info h1 { font-size: 34px; }
+    .specs li { justify-content: center; }
+    .topbar .tag { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">POSNET<span class="dot">.</span> <small>SAIO</small></div>
+  <div class="tag">Linia POS — koncepcja prezentacji 3D</div>
+</div>
+
+<div class="tabs" id="tabs"></div>
+
+<div class="wrap">
+  <div class="product">
+    <div class="stage-box">
+      <div class="stage" id="stage">
+        <div class="spin-badge">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v5h-5"/></svg>
+          360° — przeciągnij, aby obrócić
+        </div>
+        <img id="frame" alt="" draggable="false">
+      </div>
+      <div class="controls">
+        <button class="btn" id="prev">‹</button>
+        <button class="btn primary" id="play">⏸ Pauza</button>
+        <button class="btn" id="next">›</button>
+        <div class="counter" id="counter">1 / 1</div>
+      </div>
+      <div class="thumbs" id="thumbs"></div>
+    </div>
+
+    <div class="info">
+      <div class="eyebrow" id="eyebrow">Urządzenie</div>
+      <h1 id="pname">—</h1>
+      <p class="lead" id="plead">—</p>
+      <ul class="specs" id="pspecs"></ul>
+      <a class="link" id="plink" href="#" target="_blank" rel="noopener">Zobacz na saio.posnet.com.pl →</a>
+    </div>
+  </div>
+
+  <div class="footer-note" id="foot">Rendery produktowe: Posnet SAIO · prezentacja poglądowa</div>
+</div>
+
+<script>
+// ===========================================================
+// POSNET SAIO — prezentacja 3 produktów (VERO · PosPay2 · EVO)
+// Spin viewer na oryginalnych renderach produktowych.
+// ===========================================================
+const PRODUCTS = [
+  {
+    key: 'vero', name: 'VERO', dir: 'vero', count: 7,
+    eyebrow: 'Stacjonarny POS',
+    lead: 'Nowoczesny, kompletny i kompaktowy POS w atrakcyjnej cenie — duży ekran dotykowy i wbudowana drukarka.',
+    specs: ['Dotykowy ekran dla obsługi', 'Wbudowana drukarka fiskalna', 'Kompaktowa, stabilna bryła'],
+    url: 'https://saio.posnet.com.pl/produkty/product/1/vero'
+  },
+  {
+    key: 'pospay2', name: 'PosPay2', dir: 'pospay2', count: 10,
+    eyebrow: 'Mobilny terminal',
+    lead: 'Kasa, drukarka fiskalna i terminal płatniczy w jednym urządzeniu — pełna mobilność i płatności w jednym ruchu.',
+    specs: ['Kasa + drukarka + terminal', 'Wyświetlacz statusu i NFC', 'Praca na baterii, w terenie'],
+    url: 'https://saio.posnet.com.pl/produkty/product/2/pospay2'
+  },
+  {
+    key: 'evo', name: 'EVO', dir: 'evo', count: 7,
+    eyebrow: 'Mobilny POS dotykowy',
+    lead: 'Wygodny, mobilny i kompleksowy POS dla małych i średnich firm — dwa ekrany, drukarka i płatności NFC.',
+    specs: ['Dotykowy ekran operatora', 'Drugi ekran dla klienta', 'Drukarka i pole zbliżeniowe NFC'],
+    url: 'https://saio.posnet.com.pl/produkty/product/3/evo'
+  }
+];
+
+const pad = n => String(n).padStart(2, '0');
+function framesOf(p) {
+  return Array.from({ length: p.count }, (_, i) => `assets/${p.dir}/${p.dir}-${pad(i + 1)}.jpg`);
+}
+
+const tabsEl = document.getElementById('tabs');
+const frameEl = document.getElementById('frame');
+const counterEl = document.getElementById('counter');
+const thumbsEl = document.getElementById('thumbs');
+const stage = document.getElementById('stage');
+const playBtn = document.getElementById('play');
+
+let prodIndex = 0, frame = 0, frames = [], playing = true, timer = null;
+const AUTO_MS = 1100;
+
+// Zakładki
+PRODUCTS.forEach((p, i) => {
+  const b = document.createElement('button');
+  b.className = 'tab' + (i === 0 ? ' active' : '');
+  b.innerHTML = `${p.name} <span class="pill">${p.count}</span>`;
+  b.addEventListener('click', () => selectProduct(i));
+  tabsEl.appendChild(b);
+});
+
+function selectProduct(i) {
+  prodIndex = i; frame = 0;
+  const p = PRODUCTS[i];
+  frames = framesOf(p);
+  // preload
+  frames.forEach(src => { const im = new Image(); im.src = src; });
+  // taby
+  [...tabsEl.children].forEach((t, k) => t.classList.toggle('active', k === i));
+  // opis
+  document.getElementById('eyebrow').textContent = p.eyebrow;
+  document.getElementById('pname').textContent = p.name;
+  document.getElementById('plead').textContent = p.lead;
+  document.getElementById('pspecs').innerHTML = p.specs.map(s => `<li>${s}</li>`).join('');
+  const link = document.getElementById('plink'); link.href = p.url;
+  // miniatury
+  thumbsEl.innerHTML = '';
+  frames.forEach((src, k) => {
+    const t = document.createElement('img'); t.src = src; t.draggable = false;
+    t.addEventListener('click', () => { go(k); stopAuto(); });
+    thumbsEl.appendChild(t);
+  });
+  render();
+  startAuto();
+}
+
+function render() {
+  frameEl.src = frames[frame];
+  counterEl.textContent = (frame + 1) + ' / ' + frames.length;
+  [...thumbsEl.children].forEach((t, k) => t.classList.toggle('active', k === frame));
+}
+function go(i) { frame = ((i % frames.length) + frames.length) % frames.length; render(); }
+const next = () => go(frame + 1);
+const prev = () => go(frame - 1);
+
+function startAuto() { stopAuto(); timer = setInterval(next, AUTO_MS); playing = true; playBtn.textContent = '⏸ Pauza'; }
+function stopAuto() { if (timer) clearInterval(timer); timer = null; playing = false; playBtn.textContent = '▶ Odtwórz'; }
+function togglePlay() { playing ? stopAuto() : startAuto(); }
+
+// Drag-to-rotate
+let dragging = false, startX = 0, startFrame = 0;
+const STEP = 55;
+function down(x) { dragging = true; startX = x; startFrame = frame; stage.classList.add('dragging'); stopAuto(); }
+function move(x) { if (dragging) go(startFrame + Math.round((x - startX) / STEP)); }
+function up() { dragging = false; stage.classList.remove('dragging'); }
+stage.addEventListener('mousedown', e => down(e.clientX));
+window.addEventListener('mousemove', e => move(e.clientX));
+window.addEventListener('mouseup', up);
+stage.addEventListener('touchstart', e => down(e.touches[0].clientX), { passive: true });
+stage.addEventListener('touchmove', e => move(e.touches[0].clientX), { passive: true });
+stage.addEventListener('touchend', up);
+
+document.getElementById('next').addEventListener('click', () => { next(); stopAuto(); });
+document.getElementById('prev').addEventListener('click', () => { prev(); stopAuto(); });
+playBtn.addEventListener('click', togglePlay);
+window.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') { next(); stopAuto(); }
+  else if (e.key === 'ArrowLeft') { prev(); stopAuto(); }
+  else if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+  else if (e.key >= '1' && e.key <= '3') selectProduct(+e.key - 1);
+});
+
+selectProduct(0);
+</script>
+</body>
+</html>
